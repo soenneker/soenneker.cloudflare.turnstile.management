@@ -12,7 +12,7 @@ namespace Soenneker.Cloudflare.Turnstile.Management;
 
 public sealed class CloudflareTurnstileManagementUtil(ICloudflareClientUtil clientUtil) : ICloudflareTurnstileManagementUtil
 {
-    public async ValueTask<AccountsTurnstileWidgetsList200Response?> List(string accountId, string apiKey, int? page = null, int? perPage = null, string? filter = null, AccountsAccountIdChallengesWidgetsOrder? order = null, AccountsAccountIdChallengesWidgetsDirection? direction = null, CancellationToken cancellationToken = default)
+    public async ValueTask<AccountsTurnstileWidgetsList200Response?> List(string accountId, string apiKey, int? page = null, int? perPage = null, string? filter = null, AccountsTurnstileWidgetsListOrderParameter? order = null, AccountsTurnstileWidgetsListDirectionParameter? direction = null, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(accountId);
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);

@@ -12,7 +12,7 @@ namespace Soenneker.Cloudflare.Turnstile.Management.Abstract;
 public interface ICloudflareTurnstileManagementUtil
 {
     /// <summary>Lists one page of widgets with pagination metadata. Filters use field:value (name or sitekey).</summary>
-    ValueTask<AccountsTurnstileWidgetsList200Response?> List(string accountId, string apiKey, int? page = null, int? perPage = null, string? filter = null, AccountsAccountIdChallengesWidgetsOrder? order = null, AccountsAccountIdChallengesWidgetsDirection? direction = null, CancellationToken cancellationToken = default);
+    ValueTask<AccountsTurnstileWidgetsList200Response?> List(string accountId, string apiKey, int? page = null, int? perPage = null, string? filter = null, AccountsTurnstileWidgetsListOrderParameter? order = null, AccountsTurnstileWidgetsListDirectionParameter? direction = null, CancellationToken cancellationToken = default);
 
     /// <summary>Creates a widget.</summary>
     ValueTask<AccountsTurnstileWidgetCreate200Response?> Create(string accountId, string apiKey, AccountsTurnstileWidgetCreateRequest body, CancellationToken cancellationToken = default);
