@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Kiota.Abstractions;
+using Soenneker.Cloudflare.OpenApiClient.Accounts.Item.Challenges.Widgets;
+using Soenneker.Cloudflare.OpenApiClient.Accounts.Item.Challenges.Widgets.Item;
 using Soenneker.Cloudflare.OpenApiClient.Models;
 using Soenneker.Cloudflare.Turnstile.Management.Abstract;
 using Soenneker.Cloudflare.Utils.Client.Abstract;
@@ -19,15 +22,29 @@ public sealed class CloudflareTurnstileManagementUtil(ICloudflareClientUtil clie
         if (page is < 1) throw new ArgumentOutOfRangeException(nameof(page));
         if (perPage is < 1) throw new ArgumentOutOfRangeException(nameof(perPage));
         cancellationToken.ThrowIfCancellationRequested();
-        var client = await clientUtil.Get(apiKey, cancellationToken).NoSync();
-        return await client.Accounts[accountId].Challenges.Widgets.GetAsync(config =>
+        IRequestAdapter adapter = await clientUtil.GetRequestAdapter(apiKey, cancellationToken).NoSync();
+        var builder = BuildWidgets(adapter, accountId);
+
+        if (page is null && perPage is null && filter is null && order is null && direction is null)
+            return await builder.GetAsync(cancellationToken: cancellationToken).NoSync();
+
+        // Keep the captured query values off the unfiltered path.
         {
-            config.QueryParameters.Page = page;
-            config.QueryParameters.PerPage = perPage;
-            config.QueryParameters.Filter = filter;
-            config.QueryParameters.Order = order;
-            config.QueryParameters.Direction = direction;
-        }, cancellationToken).NoSync();
+            var queryPage = page;
+            var queryPerPage = perPage;
+            var queryFilter = filter;
+            var queryOrder = order;
+            var queryDirection = direction;
+
+            return await builder.GetAsync(config =>
+            {
+                config.QueryParameters.Page = queryPage;
+                config.QueryParameters.PerPage = queryPerPage;
+                config.QueryParameters.Filter = queryFilter;
+                config.QueryParameters.Order = queryOrder;
+                config.QueryParameters.Direction = queryDirection;
+            }, cancellationToken).NoSync();
+        }
     }
 
     public async ValueTask<AccountsTurnstileWidgetCreate200Response?> Create(string accountId, string apiKey, AccountsTurnstileWidgetCreateRequest body, CancellationToken cancellationToken = default)
@@ -38,8 +55,8 @@ public sealed class CloudflareTurnstileManagementUtil(ICloudflareClientUtil clie
         ValidateSettings(body.Name, body.Domains);
         if (body.Mode is null) throw new ArgumentException("A widget mode is required.", nameof(body));
         cancellationToken.ThrowIfCancellationRequested();
-        var client = await clientUtil.Get(apiKey, cancellationToken).NoSync();
-        return await client.Accounts[accountId].Challenges.Widgets.PostAsync(body, cancellationToken: cancellationToken).NoSync();
+        IRequestAdapter adapter = await clientUtil.GetRequestAdapter(apiKey, cancellationToken).NoSync();
+        return await BuildWidgets(adapter, accountId).PostAsync(body, cancellationToken: cancellationToken).NoSync();
     }
 
     public async ValueTask<AccountsTurnstileWidgetGet200Response?> Get(string accountId, string apiKey, string sitekey, CancellationToken cancellationToken = default)
@@ -48,8 +65,8 @@ public sealed class CloudflareTurnstileManagementUtil(ICloudflareClientUtil clie
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(sitekey);
         cancellationToken.ThrowIfCancellationRequested();
-        var client = await clientUtil.Get(apiKey, cancellationToken).NoSync();
-        return await client.Accounts[accountId].Challenges.Widgets[sitekey].GetAsync(cancellationToken: cancellationToken).NoSync();
+        IRequestAdapter adapter = await clientUtil.GetRequestAdapter(apiKey, cancellationToken).NoSync();
+        return await BuildWidget(adapter, accountId, sitekey).GetAsync(cancellationToken: cancellationToken).NoSync();
     }
 
     public async ValueTask<AccountsTurnstileWidgetUpdate200Response?> Update(string accountId, string apiKey, string sitekey, AccountsTurnstileWidgetUpdateRequest body, CancellationToken cancellationToken = default)
@@ -61,8 +78,8 @@ public sealed class CloudflareTurnstileManagementUtil(ICloudflareClientUtil clie
         ValidateSettings(body.Name, body.Domains);
         if (body.Mode is null) throw new ArgumentException("A widget mode is required.", nameof(body));
         cancellationToken.ThrowIfCancellationRequested();
-        var client = await clientUtil.Get(apiKey, cancellationToken).NoSync();
-        return await client.Accounts[accountId].Challenges.Widgets[sitekey].PutAsync(body, cancellationToken: cancellationToken).NoSync();
+        IRequestAdapter adapter = await clientUtil.GetRequestAdapter(apiKey, cancellationToken).NoSync();
+        return await BuildWidget(adapter, accountId, sitekey).PutAsync(body, cancellationToken: cancellationToken).NoSync();
     }
 
     public async ValueTask<AccountsTurnstileWidgetDelete200Response?> Delete(string accountId, string apiKey, string sitekey, CancellationToken cancellationToken = default)
@@ -71,8 +88,8 @@ public sealed class CloudflareTurnstileManagementUtil(ICloudflareClientUtil clie
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(sitekey);
         cancellationToken.ThrowIfCancellationRequested();
-        var client = await clientUtil.Get(apiKey, cancellationToken).NoSync();
-        return await client.Accounts[accountId].Challenges.Widgets[sitekey].DeleteAsync(cancellationToken: cancellationToken).NoSync();
+        IRequestAdapter adapter = await clientUtil.GetRequestAdapter(apiKey, cancellationToken).NoSync();
+        return await BuildWidget(adapter, accountId, sitekey).DeleteAsync(cancellationToken: cancellationToken).NoSync();
     }
 
     public async ValueTask<AccountsTurnstileWidgetRotateSecret200Response?> RotateSecret(string accountId, string apiKey, string sitekey, bool invalidateImmediately = false, CancellationToken cancellationToken = default)
@@ -81,8 +98,8 @@ public sealed class CloudflareTurnstileManagementUtil(ICloudflareClientUtil clie
         ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
         ArgumentException.ThrowIfNullOrWhiteSpace(sitekey);
         cancellationToken.ThrowIfCancellationRequested();
-        var client = await clientUtil.Get(apiKey, cancellationToken).NoSync();
-        return await client.Accounts[accountId].Challenges.Widgets[sitekey].Rotate_secret.PostAsync(new AccountsTurnstileWidgetRotateSecretRequest { InvalidateImmediately = invalidateImmediately }, cancellationToken: cancellationToken).NoSync();
+        IRequestAdapter adapter = await clientUtil.GetRequestAdapter(apiKey, cancellationToken).NoSync();
+        return await BuildWidget(adapter, accountId, sitekey).Rotate_secret.PostAsync(new AccountsTurnstileWidgetRotateSecretRequest { InvalidateImmediately = invalidateImmediately }, cancellationToken: cancellationToken).NoSync();
     }
 
     private static void ValidateSettings(string? name, List<string>? domains)
@@ -92,5 +109,16 @@ public sealed class CloudflareTurnstileManagementUtil(ICloudflareClientUtil clie
         foreach (string domain in domains)
             ArgumentException.ThrowIfNullOrWhiteSpace(domain);
     }
-}
 
+    internal static WidgetsRequestBuilder BuildWidgets(IRequestAdapter adapter, string accountId)
+    {
+        string baseUrl = adapter.BaseUrl ?? throw new InvalidOperationException("The Cloudflare request adapter has no base URL.");
+        return new WidgetsRequestBuilder(new Dictionary<string, object> { ["baseurl"] = baseUrl, ["accountId"] = accountId }, adapter);
+    }
+
+    internal static WithSitekeyItemRequestBuilder BuildWidget(IRequestAdapter adapter, string accountId, string sitekey)
+    {
+        string baseUrl = adapter.BaseUrl ?? throw new InvalidOperationException("The Cloudflare request adapter has no base URL.");
+        return new WithSitekeyItemRequestBuilder(new Dictionary<string, object> { ["baseurl"] = baseUrl, ["accountId"] = accountId, ["sitekey"] = sitekey }, adapter);
+    }
+}
